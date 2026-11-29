@@ -10,6 +10,8 @@
 
 ![预览](preview.png)
 
+> 上图由**当前版本代码**渲染，数据为示例（不是真实用量）；实际排版以 `python tests/test_render.py` 的输出为准。
+
 ## 安装
 
 1. 克隆或下载本仓库,把整个目录放到 AstrBot 的 `data/plugins/astrbot_plugin_data_stats`（目录名必须与 `metadata.yaml` 的 `name` 一致）:
