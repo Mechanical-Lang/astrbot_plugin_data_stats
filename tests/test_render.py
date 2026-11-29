@@ -139,7 +139,7 @@ rm = query_provider_stats(DB_MAIN, "1m")
 render_report(rm, OUT.replace(".png", "_1m.png"), max_rows=30)
 print(f"[OK] 渲染 1月 报告")
 
-# ---------- 6. 时区探测:created_at 为本地时间 naive 的主库 ----------
+# ---------- 6. 时区探测:created_at 为「本机本地时间」naive 的主库 ----------
 from astrbot_plugin_data_stats.core.stats import CST as _CST
 DB_LOCAL_TZ = os.path.join(HERE, "test_local_tz.db")
 if os.path.exists(DB_LOCAL_TZ):
@@ -154,8 +154,9 @@ CREATE TABLE provider_stats (
     token_output INTEGER DEFAULT 0, end_time REAL, created_at TEXT
 )
 """)
-now_cst = datetime.now(_CST)
-ts = now_cst - timedelta(hours=5)
+# 用「机器本地时间」写 naive 字符串：Windows(CST) 与 CI(Ubuntu, UTC) 都应按本机时区解释
+now_local = datetime.now()
+ts = now_local - timedelta(hours=5)
 conn.execute(
     "INSERT INTO provider_stats(umo, provider_id, provider_model, token_input_other, token_input_cached, token_output, end_time, created_at) VALUES (?,?,?,?,?,?,?,?)",
     ("umo-tz", "p", "m1", 100, 50, 30, ts.timestamp(), ts.strftime("%Y-%m-%d %H:%M:%S")),
@@ -164,7 +165,7 @@ conn.commit()
 conn.close()
 rl_tz = query_provider_stats(DB_LOCAL_TZ, "12h")
 assert rl_tz.models and rl_tz.models[0].total == 180, f"本地时区库统计错误: {rl_tz.models}"
-print("[OK] 本地时间 naive 主库探测(8 小时偏移防护)")
+print("[OK] 本地时间 naive 主库探测(按本机时区解释)")
 
 # ---------- 7. 时区探测:T 分隔符 ISO 格式的主库 ----------
 DB_ISO_T = os.path.join(HERE, "test_iso_t.db")
