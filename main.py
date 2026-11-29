@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.3
+AstrBot 插件 · 数据统计 v1.1.4
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -13,7 +13,7 @@ AstrBot 插件 · 数据统计 v1.1.3
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.3
+版本: 1.1.4
 """
 
 import asyncio
@@ -40,6 +40,7 @@ from .core.database import LocalCaptureDB
 from .core.api import ApiHandler
 from .core.stats import (
     StatsReport,
+    _normalize_dt,
     merge_direct_calls,
     parse_window_arg,
     query_local_stats,
@@ -49,12 +50,17 @@ from .core.stats import (
 from .core.llm_capture import ProviderCallCapture, extract_usage, mark_agent_active
 from .core.render import render_report, setup_chinese_font
 
+# 兜底写库策略:主库 provider_stats 近 15 分钟内有 completed 记录时,认为主库在工作,
+# 事件捕获不再重复写本地(避免双写);主库停写/查不到时自动恢复写兜底。
+FALLBACK_GRACE_SECONDS = 900
+FALLBACK_CHECK_INTERVAL = 60
+
 
 @register(
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
-    "1.1.3",
+    "1.1.4",
     "",
 )
 class DataStatsPlugin(Star):
@@ -72,6 +78,9 @@ class DataStatsPlugin(Star):
         self._io_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="data_stats_io")
         self._stopping = False
         self._last_stats_at = 0.0                  # 「数据统计」上次出图时刻(monotonic),用于冷却
+        self._fallback_checked_at = 0.0            # 兜底写库状态上次检查时刻(monotonic)
+        self._fallback_skip = False                # True=主库正在记账,本次不写兜底
+        self._fallback_state: Optional[bool] = None  # 上次状态(用于状态变化时打日志)
         self._main_db_path: Optional[str] = None   # 主库路径缓存(探测一次,失败可重探)
         self._main_db_probed = False
 
@@ -109,6 +118,18 @@ class DataStatsPlugin(Star):
                 logger.info(f"[data_stats] 启动清理本地兜底数据 {deleted} 行")
         except Exception as e:
             logger.warning(f"[data_stats] 启动清理失败: {e}")
+
+        # 启动时先算一次兜底写库策略,便于在日志里确认当前处于"暂停"还是"恢复"
+        try:
+            skip_fallback = await asyncio.get_running_loop().run_in_executor(
+                None, self._main_db_recording_recently
+            )
+            logger.info(
+                "[data_stats] 兜底写库:%s"
+                % ("暂停(主库正在记账)" if skip_fallback else "写(主库近 15 分钟无记录或不可用)")
+            )
+        except Exception as e:
+            logger.debug(f"[data_stats] 兜底写库策略检查失败: {e}")
 
         # 挂载 provider 级捕获(补充压缩/图片描述/标题/插件直调等数据流)
         if self.capture is not None:
@@ -196,6 +217,44 @@ class DataStatsPlugin(Star):
         self._main_db_path = best_path
         self._main_db_probed = True
         return best_path
+
+    def _main_db_recording_recently(self) -> bool:
+        """主库 provider_stats 近 15 分钟是否有 completed 记录(=主库正在记账)
+
+        结果缓存 60 秒,避免每次回复都去查主库;主库停写或不可用时返回 False,
+        事件捕获据此决定是否写本地兜底,避免"主库明明记了还重复写一遍"。
+        """
+        now = time.monotonic()
+        if self._fallback_state is not None and now - self._fallback_checked_at < FALLBACK_CHECK_INTERVAL:
+            return self._fallback_skip
+
+        recent = False
+        main_path = self._resolve_main_db_path()
+        if main_path:
+            try:
+                conn = sqlite3.connect(main_path, timeout=5)
+                try:
+                    row = conn.execute(
+                        "SELECT MAX(created_at) FROM provider_stats WHERE status='completed'"
+                    ).fetchone()
+                finally:
+                    conn.close()
+                last_dt = _normalize_dt(row[0]) if row else None
+                if last_dt is not None:
+                    age = (datetime.now(timezone.utc) - last_dt).total_seconds()
+                    recent = age < FALLBACK_GRACE_SECONDS
+            except Exception:
+                recent = False
+
+        if self._fallback_state is not None and recent != self._fallback_state:
+            logger.info(
+                "[data_stats] 兜底写库%s"
+                % ("暂停(主库正在记账)" if recent else "恢复(主库近 15 分钟无记录或不可用)")
+            )
+        self._fallback_state = recent
+        self._fallback_skip = recent
+        self._fallback_checked_at = now
+        return recent
 
     # ------------------------------------------------------------------
     # 查询与渲染
@@ -377,6 +436,7 @@ class DataStatsPlugin(Star):
             f"主库路径:{main_path or '未找到'}",
             f"事件捕获:{'开启' if self.plugin_config.enable_event_capture else '关闭'}",
             f"事件捕获平台:{', '.join(self.plugin_config.event_capture_platforms)}",
+            f"兜底写入:{'暂停(主库近 15 分钟有记录)' if self._main_db_recording_recently() else '启用(主库停写或不可用)'}",
             f"本地兜底库记录:{local_count} 条,保留 {self.plugin_config.retention_days} 天",
             f"中文字体:{font_name or '未找到(表格中文可能显示为方块,可在配置中指定 font_path)'}",
         ]
@@ -446,6 +506,9 @@ class DataStatsPlugin(Star):
             model_name, provider_name = "unknown", "unknown"
 
         def do_insert():
+            # 主库正在记账时不重复写本地(DS-4);主库停写/不可用则照常写兜底
+            if self._main_db_recording_recently():
+                return
             self.db.insert_detail(
                 model_name=model_name,
                 provider_name=provider_name,

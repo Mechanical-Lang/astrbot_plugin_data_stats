@@ -78,7 +78,7 @@
 | 数据源 | 说明 |
 | --- | --- |
 | 主库 `provider_stats`(默认) | AstrBot 核心在每次对话模型调用后自动写入,包含 `token_input_cached` / `token_input_other` / `token_output` 缓存拆分,统计最准确 |
-| 本地事件捕获(兜底) | 主库不可用时,插件通过 `on_agent_done` 事件实时捕获每次模型调用写入本地库 |
+| 本地事件捕获(兜底) | 主库不可用时,插件通过 `on_agent_done` 事件实时捕获每次模型调用写入本地库;主库近 15 分钟内有新记录时不再重复写,避免双写 |
 
 统计仅包含 `status='completed'` 的调用,失败/中断的调用不计入。
 

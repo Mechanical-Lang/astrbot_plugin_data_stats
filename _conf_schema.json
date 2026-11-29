@@ -8,7 +8,7 @@
   "enable_event_capture": {
     "description": "是否启用事件捕获(本地兜底数据源)",
     "type": "bool",
-    "hint": "开启后每次模型调用完成会实时写入本地库,作为主库 provider_stats 不可用时的兜底数据源。",
+    "hint": "开启后每次模型调用完成会实时写入本地库，作为主库 provider_stats 不可用时的兜底数据源。主库近 15 分钟内有 completed 记录时不再重复写（避免双写），主库停写后自动恢复。",
     "default": true
   },
   "event_capture_platforms": {
