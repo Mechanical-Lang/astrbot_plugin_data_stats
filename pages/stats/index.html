@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>数据统计 · 仪表盘</title>
+<style>
+:root{
+  --bg:#f5f6f8;
+  --surface:#fff;
+  --fg:#1f1f1f;
+  --muted:rgba(31,31,31,.68);
+  --subtle:rgba(31,31,31,.55);
+  --border:rgba(31,31,31,.10);
+  --border-strong:rgba(31,31,31,.16);
+  --soft:rgba(21,101,192,.08);
+  --primary:#1565c0;
+  --table-head:#37474f;
+  --table-alt:#fafbfc;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+}
+[data-theme=dark]{
+  --bg:#121212;
+  --surface:#1e1e1e;
+  --fg:#f2f2f2;
+  --muted:rgba(242,242,242,.70);
+  --subtle:rgba(242,242,242,.56);
+  --border:rgba(242,242,242,.13);
+  --border-strong:rgba(242,242,242,.20);
+  --soft:rgba(144,202,249,.12);
+  --primary:#90caf9;
+  --table-head:#263238;
+  --table-alt:#232323;
+  --shadow:none;
+}
+:root{
+  --c-cached:#1e8e3e;
+  --c-other:#e8710a;
+  --c-output:#7d3c98;
+  --c-total:#1565c0;
+  --bg-cached:#e6f4ea;
+  --bg-other:#fdeedd;
+  --bg-output:#f3e8f7;
+  --bg-total:#e3f0fb;
+}
+[data-theme=dark]{
+  --c-cached:#4caf50;
+  --c-other:#ffa040;
+  --c-output:#c58fd9;
+  --c-total:#64b5f6;
+  --bg-cached:rgba(76,175,80,.14);
+  --bg-other:rgba(255,160,64,.14);
+  --bg-output:rgba(197,143,217,.14);
+  --bg-total:rgba(100,181,246,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"SF Pro Display","SF Pro Text",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);padding:22px}
+.shell{max-width:1500px;margin:0 auto}
+.hero{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.title h1{margin:0;font-size:1.45rem;font-weight:700;color:var(--fg)}
+.title p{margin:5px 0 0;color:var(--muted);font-size:.875rem;line-height:1.55}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font-size:12.5px;background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+.badge.ok{color:#2e7d32}.badge.err{color:#d32f2f}.badge.loading{color:var(--primary)}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+.btn:hover{background:var(--soft);color:var(--primary);border-color:var(--border-strong)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.tabs{display:inline-flex;gap:6px;flex-wrap:wrap;margin:0 0 18px;padding:6px;border:1px solid var(--border);border-radius:999px;background:var(--surface);box-shadow:var(--shadow)}
+.tab{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:8px 16px;min-width:84px;text-align:center;font-size:13px;font-weight:600;cursor:pointer;transition:background-color .18s ease,color .18s ease}
+.tab:hover{color:var(--primary)}
+.tab.on{background:var(--soft);color:var(--primary)}
+.grid{display:grid;gap:16px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin-bottom:16px}
+.card,.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
+.card:hover,.panel:hover{box-shadow:0 10px 28px rgba(16,24,40,.14);border-color:var(--border-strong);transform:translateY(-1px)}
+.card{padding:18px 18px 16px;position:relative;overflow:hidden}
+.card .k{font-size:12.5px;color:var(--subtle);margin-bottom:8px}
+.card .v{font-size:1.45rem;font-weight:700;line-height:1.1}
+.card .s{font-size:11.5px;color:var(--subtle);margin-top:6px}
+.card .bar-strip{position:absolute;left:0;right:0;bottom:0;height:3px}
+.row2{display:grid;grid-template-columns:7fr 3fr;gap:16px;margin-bottom:16px}
+.row2 .panel{display:flex;flex-direction:column;justify-content:center}
+.panel{padding:18px 20px 20px}
+.panel h2{margin:0 0 14px;font-size:1rem;font-weight:700;color:var(--fg)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.panel-head h2{margin:0;font-size:1rem;font-weight:700;color:var(--fg)}
+.cur-switch{display:inline-flex;gap:4px;background:var(--soft);border-radius:999px;padding:3px;flex:0 0 auto}
+.cur-switch button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:700;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.cur-switch button.on{background:var(--surface);color:var(--primary);box-shadow:0 1px 4px rgba(16,24,40,.15)}
+.panel.full{grid-column:1/-1;margin-bottom:16px}
+/* 明细表格 */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 10px;text-align:left;white-space:nowrap}
+th{background:var(--table-head);color:#fff;font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0}
+th .arr{opacity:.55;font-size:10px;margin-left:3px}
+th:hover .arr{opacity:1}
+th.nosort{cursor:default}
+tbody tr:nth-child(even){background:var(--table-alt)}
+tbody tr:hover{background:var(--soft)}
+td.right,th.right{text-align:right}
+td .cached{color:var(--c-cached);font-weight:600}
+td .other{color:var(--c-other);font-weight:600}
+td .output{color:var(--c-output);font-weight:600}
+td .total{color:var(--c-total);font-weight:700}
+td .cell-dims{color:var(--subtle);font-size:11.5px}
+/* 时段堆叠条形图(全宽放大) */
+.trend{display:flex;align-items:flex-end;gap:5px;height:400px;padding:8px 2px 48px;position:relative;overflow:visible}
+.trend .tick{position:absolute;left:0;right:0;border-top:1px dashed var(--border)}
+.trend .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:10px;position:relative}
+.trend .bar{width:100%;display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden;transition:height .35s ease,filter .18s ease,box-shadow .18s ease}
+.trend .col:hover .bar{filter:brightness(1.12);box-shadow:0 0 0 2px var(--primary),0 6px 18px rgba(16,24,40,.25);z-index:5}
+.trend .col:hover .xlab{color:var(--primary);font-weight:700}
+.trend .bar .seg{width:100%}
+.trend .bar .seg.c{background:var(--c-cached)}
+.trend .bar .seg.o{background:var(--c-other)}
+.trend .bar .seg.p{background:var(--c-output)}
+.trend .col .xlab{position:absolute;bottom:-30px;left:50%;transform:translateX(-50%) rotate(-45deg);transform-origin:top center;font-size:10px;color:var(--subtle);white-space:nowrap;line-height:1}
+.trend .col .peak{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:10.5px;color:#c62828;font-weight:700;white-space:nowrap;display:none}
+.trend .col.peak-col .peak{display:block}
+.trend .col .tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:9px 13px;font-size:11.5px;line-height:1.75;box-shadow:0 8px 24px rgba(16,24,40,.22);z-index:30;display:none;text-align:left;white-space:nowrap;pointer-events:none}
+.trend .col:hover .tip{display:block}
+.trend .tip .t-t{font-weight:700;color:var(--fg);margin-bottom:2px}
+.trend .tip .t-r{display:flex;justify-content:space-between;gap:18px}
+.trend .tip .t-r .tk{color:var(--subtle)}
+.trend .tip .t-r .tv{font-weight:600}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:22px;font-size:12.5px;color:var(--muted)}
+.legend .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* 圆环(铺满区块) */
+.donut-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;flex:1;justify-content:center}
+.donut{width:min(100%,440px);aspect-ratio:1/1;border-radius:50%;position:relative;flex:0 0 auto}
+.donut .hole{position:absolute;inset:30px;background:var(--surface);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut .hole .hv{font-size:1.3rem;font-weight:700;color:var(--fg)}
+.donut .hole .hk{font-size:11px;color:var(--subtle);margin-top:3px}
+.donut-legend{display:flex;flex-direction:row;justify-content:center;flex-wrap:wrap;gap:10px 26px;font-size:13px}
+.donut-legend .li{display:flex;align-items:center;gap:8px}
+.donut-legend .lb{display:inline-block;width:11px;height:11px;border-radius:3px}
+.donut-legend .lv{font-weight:600;color:var(--fg);padding-left:6px}
+/* 最近对话分页 */
+.recent-table th:first-child,.recent-table td:first-child{padding-right:26px}
+.recent-table td{max-width:0}
+.recent-table .c-session{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.recent-table .c-model{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:14px;flex-wrap:wrap}
+.pager .info{font-size:12.5px;color:var(--subtle);margin-right:auto}
+.pager button{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:8px;padding:5px 11px;font-size:12.5px;cursor:pointer;min-width:32px;transition:background-color .15s ease,color .15s ease}
+.pager button:hover:not(:disabled){background:var(--soft);color:var(--primary)}
+.pager button.on{background:var(--soft);color:var(--primary);border-color:var(--border-strong)}
+.pager button:disabled{opacity:.35;cursor:not-allowed}
+.empty{color:var(--subtle);text-align:center;padding:36px 0;font-size:13px}
+@media(max-width:1100px){.row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="hero">
+    <div class="title">
+      <h1>数据统计</h1>
+      <p id="subtitle">加载中…</p>
+    </div>
+    <div class="actions">
+      <span id="status" class="badge loading">加载中…</span>
+      <span id="sourceBadge" class="badge" style="display:none"></span>
+      <span id="dsBalance" class="badge" style="display:none" title="DeepSeek 官方余额(实时,用于核对估算费用)"></span>
+      <button id="btn-refresh" class="btn">刷新</button>
+      <button id="btn-theme" class="btn">切换主题</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab" data-w="today">今天</button>
+    <button class="tab" data-w="12h">12小时</button>
+    <button class="tab on" data-w="1d">1天</button>
+    <button class="tab" data-w="1w">1周</button>
+    <button class="tab" data-w="2w">2周</button>
+    <button class="tab" data-w="1m">1月</button>
+  </div>
+
+  <div class="grid cards" id="cards"></div>
+
+  <div class="row2">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>最近对话消耗 <span style="font-weight:400;font-size:12px;color:var(--subtle)">(最近 100 条 · 每页 10 条 · 费用为估算)</span></h2>
+        <span class="cur-switch" id="curSwitch">
+          <button data-c="USD" class="on">USD</button>
+          <button data-c="CNY">CNY</button>
+        </span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="recent-table">
+          <thead><tr>
+            <th class="nosort">时间</th>
+            <th class="nosort">会话</th>
+            <th class="nosort">模型</th>
+            <th class="nosort right">命中缓存</th>
+            <th class="nosort right">未命中输入</th>
+            <th class="nosort right">输出</th>
+            <th class="nosort right">命中率</th>
+            <th class="nosort right">总消耗</th>
+            <th class="nosort right">预估费用</th>
+          </tr></thead>
+          <tbody id="recentBody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pager"></div>
+    </div>
+    <div class="panel">
+      <h2>Token 构成</h2>
+      <div class="donut-wrap">
+        <div class="donut" id="donut"><div class="hole"><span class="hv" id="donutTotal">0</span><span class="hk">总消耗</span></div></div>
+        <div class="donut-legend" id="donutLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel full">
+    <h2>时段 Token 消耗</h2>
+    <div class="trend" id="trend"></div>
+    <div class="legend" id="trendLegend"></div>
+  </div>
+
+  <div class="panel full">
+    <h2>模型消耗明细</h2>
+    <div class="tbl-wrap">
+      <table id="modelTable">
+        <thead><tr>
+          <th data-k="model_name">模型</th>
+          <th data-k="provider_name">提供商</th>
+          <th data-k="call_count" class="right">调用次数</th>
+          <th data-k="input_cached" class="right">命中缓存</th>
+          <th data-k="input_other" class="right">未命中输入</th>
+          <th data-k="output" class="right">输出</th>
+          <th data-k="total" class="right">总消耗</th>
+          <th data-k="pct" class="right">占比</th>
+          <th class="nosort right">预估费用</th>
+        </tr></thead>
+        <tbody id="modelBody"></tbody>
+      </table>
+    </div>
+    <div class="legend" style="margin-top:12px">
+      <span><span class="dot" style="background:var(--c-cached)"></span>命中缓存</span>
+      <span><span class="dot" style="background:var(--c-other)"></span>未命中输入</span>
+      <span><span class="dot" style="background:var(--c-output)"></span>输出</span>
+      <span><span class="dot" style="background:var(--c-total)"></span>总消耗</span>
+    </div>
+  </div>
+</div>
+
+<script src="/api/plugin/page/bridge-sdk.js"></script>
+<script>
+const bridge = window.AstrBotPluginPage;
+const C = {cached:'var(--c-cached)', other:'var(--c-other)', output:'var(--c-output)', total:'var(--c-total)'};
+let curW='1d', data=null, recent=[], recentSource='', recentPage=1, sortK='total', sortDir=-1;
+const PAGE_SIZE=10, RECENT_MAX=100;
+
+function $(id){return document.getElementById(id)}
+function fmt(n){return Number(n||0).toLocaleString()}
+let curCur='CNY';
+function hitRate(cached,other){const inp=(cached||0)+(other||0);return inp>0?(cached/inp*100).toFixed(1)+'%':'—'}
+function fmtCost(v){
+  if(v==null||isNaN(v))return '—';
+  const sym=curCur==='CNY'?'¥':'$';
+  if(v>=1)return sym+v.toFixed(2);
+  if(v>=0.01)return sym+v.toFixed(4);
+  return sym+v.toFixed(6);
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function status(t,c){const e=$('status');e.textContent=t;e.className='badge '+(c||'')}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+
+async function apiGet(path,params={},tries=3){
+  let last;
+  for(let i=0;i<tries;i++){
+    try{
+      const r=await bridge.apiGet(path,params);
+      if(r&&r.ok===false) throw new Error(r.error||'接口暂不可用');
+      return r;
+    }catch(e){last=e;if(i<tries-1)await sleep(350*(i+1))}
+  }
+  throw last;
+}
+
+async function load(){
+  status('加载中…','loading');
+  try{
+    const [d,rc,bl]=await Promise.all([
+      apiGet('page/stats',{window:curW}),
+      apiGet('page/recent',{limit:RECENT_MAX}).catch(()=>({rows:[]})),
+      apiGet('page/balance').catch(()=>({ok:false}))
+    ]);
+    data=d; recent=rc.rows||[]; recentSource=rc.source||''; recentPage=1;
+    const db=$('dsBalance');
+    if(bl&&bl.ok&&bl.balance_infos&&bl.balance_infos.length){
+      const cny=bl.balance_infos.find(x=>x.currency==='CNY')||bl.balance_infos[0];
+      const sym=cny.currency==='CNY'?'¥':'$';
+      db.textContent='DeepSeek 余额:'+sym+cny.total_balance;
+      db.style.display='';
+    }else{db.style.display='none'}
+    const src=d.source==='local_capture'?'本地事件捕获(兜底)':'主库 provider_stats';
+    const adjNote=(d.cost_adjust&&d.cost_adjust!==1)?' · 费用系数 ×'+d.cost_adjust:'';
+    const supNote=(d.supplement&&d.supplement.calls)?' · 补充 '+d.supplement.calls+' 次':'';
+    const b=$('sourceBadge'); b.textContent='数据源:'+src+adjNote+supNote; b.style.display='';
+    $('subtitle').textContent=`${d.window_label} · ${d.start_at} ~ ${d.end_at} · ${d.granularity==='hour'?'按小时':'按天'}聚合`;
+    renderAll();
+    status('已加载','ok');
+  }catch(e){
+    status('加载失败:'+(e&&e.message?e.message:e),'err');
+    data=null;
+    $('cards').innerHTML='<div class="empty">数据加载失败,请点击刷新重试</div>';
+    $('donut').style.background='var(--border)';
+    $('donutTotal').textContent='0';
+    $('donutLegend').innerHTML='';
+    $('trend').innerHTML='<div class="empty">数据加载失败</div>';
+    $('trendLegend').innerHTML='';
+    $('modelBody').innerHTML='<tr><td colspan="9"><div class="empty">数据加载失败</div></td></tr>';
+    $('recentBody').innerHTML='<tr><td colspan="9"><div class="empty">数据加载失败</div></td></tr>';
+    $('pager').innerHTML='';
+  }
+}
+
+function renderAll(){renderCards();renderDonut();renderTrend();renderTable();renderRecent()}
+
+function renderCards(){
+  const g=(data&&data.grand)||{};
+  const costVal=curCur==='CNY'?g.cost_cny:g.cost_usd;
+  const cards=[
+    {k:'全部模型总消耗',v:fmt(g.total),color:C.total,strip:'var(--c-total)'},
+    {k:'命中缓存',v:fmt(g.input_cached),color:C.cached,strip:'var(--c-cached)'},
+    {k:'未命中',v:fmt((g.input_other||0)+(g.output||0)),color:C.other,strip:'var(--c-other)'},
+    {k:'输出',v:fmt(g.output),color:C.output,strip:'var(--c-output)'},
+    {k:'调用次数',v:fmt(g.call_count),color:'var(--fg)',strip:'var(--border-strong)'},
+    {k:'预估费用',v:fmtCost(costVal),color:curCur==='CNY'?'#c62828':'#2e7d32',strip:curCur==='CNY'?'#c62828':'#2e7d32',title:'按内置单价表估算:国内模型 CNY、国外模型 USD'},
+  ];
+  $('cards').innerHTML=cards.map(c=>
+    `<div class="card" title="${c.title||''}"><div class="k">${c.k}</div><div class="v" style="color:${c.color}">${c.v}</div>`+
+    `<div class="bar-strip" style="background:${c.strip}"></div></div>`
+  ).join('');
+}
+
+function renderDonut(){
+  const g=(data&&data.grand)||{};
+  const total=g.total||0;
+  if(!total){
+    $('donut').style.background='var(--border)';
+    $('donutTotal').textContent='0';
+    $('donutLegend').innerHTML='<div class="empty" style="padding:0">暂无数据</div>';
+    return;
+  }
+  const segs=[
+    {k:'命中缓存',v:g.input_cached||0,color:'var(--c-cached)'},
+    {k:'未命中输入',v:g.input_other||0,color:'var(--c-other)'},
+    {k:'输出',v:g.output||0,color:'var(--c-output)'},
+  ];
+  let acc=0, stops=[];
+  segs.forEach(s=>{
+    const p=s.v/total*100;
+    stops.push(`${s.color} ${acc}% ${acc+p}%`);
+    acc+=p;
+  });
+  $('donut').style.background=`conic-gradient(${stops.join(',')})`;
+  $('donutTotal').textContent=fmt(total);
+  $('donutLegend').innerHTML=segs.map(s=>
+    `<div class="li"><span class="lb" style="background:${s.color}"></span>${s.k}`+
+    `<span class="lv">${fmt(s.v)}<span style="color:var(--subtle);font-weight:400"> (${(s.v/total*100).toFixed(1)}%)</span></span></div>`
+  ).join('');
+}
+
+function renderTrend(){
+  const el=$('trend');
+  const buckets=(data&&data.buckets)||[];
+  if(!buckets.length){
+    el.innerHTML='<div class="empty">暂无数据</div>';
+    $('trendLegend').innerHTML='';
+    return;
+  }
+  let max=Math.max(...buckets.map(b=>b.total||0),0);
+  const hasData=max>0;
+  if(!hasData){max=1;}
+  // 标签间隔:旋转后每个标签约 36px,按容器估算避免重叠
+  const step=Math.max(1,Math.ceil(buckets.length/18));
+  let peakIdx=0;
+  buckets.forEach((b,i)=>{if(b.total>buckets[peakIdx].total)peakIdx=i});
+  const html=buckets.map((b,i)=>{
+    const h=Math.max((b.total||0)/max*100, b.total>0?1.5:0);
+    const segs=[
+      b.input_cached?`<div class="seg c" style="height:${b.input_cached/b.total*100}%"></div>`:'',
+      b.input_other?`<div class="seg o" style="height:${b.input_other/b.total*100}%"></div>`:'',
+      b.output?`<div class="seg p" style="height:${b.output/b.total*100}%"></div>`:'',
+    ].join('');
+    const showLab=i%step===0||i===buckets.length-1;
+    const tipHtml=
+      `<div class="tip"><div class="t-t">${esc(b.label)}</div>`+
+      `<div class="t-r"><span class="tk">命中缓存</span><span class="tv" style="color:var(--c-cached)">${fmt(b.input_cached)}</span></div>`+
+      `<div class="t-r"><span class="tk">未命中输入</span><span class="tv" style="color:var(--c-other)">${fmt(b.input_other)}</span></div>`+
+      `<div class="t-r"><span class="tk">输出</span><span class="tv" style="color:var(--c-output)">${fmt(b.output)}</span></div>`+
+      `<div class="t-r"><span class="tk">命中率</span><span class="tv" style="color:var(--c-total)">${hitRate(b.input_cached,b.input_other)}</span></div>`+
+      `<div class="t-r"><span class="tk">总消耗</span><span class="tv" style="color:var(--c-total)">${fmt(b.total)}</span></div></div>`;
+    return `<div class="col${hasData&&i===peakIdx?' peak-col':''}">`+
+      `<div class="bar" style="height:${h}%">${segs}</div>`+
+      (hasData?`<div class="peak">${fmt(b.total)}</div>`:'')+
+      (showLab?`<div class="xlab">${esc(b.label)}</div>`:'')+
+      tipHtml+
+      `</div>`;
+  }).join('');
+  el.innerHTML=html;
+  $('trendLegend').innerHTML=
+    `<span><span class="dot" style="background:var(--c-cached)"></span>命中缓存</span>`+
+    `<span><span class="dot" style="background:var(--c-other)"></span>未命中输入</span>`+
+    `<span><span class="dot" style="background:var(--c-output)"></span>输出</span>`+
+    (hasData?`<span style="color:#c62828">▲ ${fmt(buckets[peakIdx].total)} 峰值</span>`:'');
+}
+
+function renderTable(){
+  const tbody=$('modelBody');
+  const models=(data&&data.models)||[];
+  if(!models.length){
+    tbody.innerHTML='<tr><td colspan="9"><div class="empty">暂无数据</div></td></tr>';
+    return;
+  }
+  const sorted=[...models].sort((a,b)=>{
+    if(sortK==='model_name'||sortK==='provider_name') return a[sortK].localeCompare(b[sortK],'zh')*sortDir;
+    return (Number(a[sortK]||0)-Number(b[sortK]||0))*sortDir;
+  });
+  tbody.innerHTML=sorted.map(m=>
+    `<tr>`+
+    `<td title="${esc(m.model_name)}">${esc(m.model_name)}</td>`+
+    `<td>${esc(m.provider_name)}</td>`+
+    `<td class="right">${fmt(m.call_count)}</td>`+
+    `<td class="right"><span class="cached">${fmt(m.input_cached)}</span></td>`+
+    `<td class="right"><span class="other">${fmt(m.input_other)}</span></td>`+
+    `<td class="right"><span class="output">${fmt(m.output)}</span></td>`+
+    `<td class="right"><span class="total">${fmt(m.total)}</span></td>`+
+    `<td class="right">${m.pct}%</td>`+
+    `<td class="right" style="color:var(--fg);font-weight:600" title="按内置单价表估算:国内模型 CNY、国外模型 USD">${fmtCost(curCur==='CNY'?m.cost_cny:m.cost_usd)}</td>`+
+    `</tr>`
+  ).join('');
+  document.querySelectorAll('#modelTable th').forEach(th=>{
+    const arr=th.querySelector('.arr'); if(arr)arr.remove();
+    if(th.dataset.k===sortK) th.insertAdjacentHTML('beforeend',`<span class="arr">${sortDir<0?'▼':'▲'}</span>`);
+  });
+}
+
+function renderRecent(){
+  const tbody=$('recentBody');
+  if(!recent.length){
+    tbody.innerHTML='<tr><td colspan="9"><div class="empty">暂无对话记录</div></td></tr>';
+    $('pager').innerHTML='';
+    return;
+  }
+  const totalPages=Math.min(Math.ceil(recent.length/PAGE_SIZE), Math.ceil(RECENT_MAX/PAGE_SIZE));
+  if(recentPage>totalPages) recentPage=totalPages;
+  const capped=recent.length>=RECENT_MAX;
+  const srcNote=(recentSource&&data&&recentSource!==data.source)?
+    ' · 数据源:'+(recentSource==='local_capture'?'本地捕获':'主库'):'';
+  const start=(recentPage-1)*PAGE_SIZE;
+  const pageRows=recent.slice(start,start+PAGE_SIZE);
+  tbody.innerHTML=pageRows.map(r=>
+    `<tr>`+
+    `<td>${esc(r.created_at)}</td>`+
+    `<td class="c-session" title="${esc(r.session)}">${esc(r.session)}</td>`+
+    `<td class="c-model" title="${esc(r.model_name)}">${esc(r.model_name)}</td>`+
+    `<td class="right"><span class="cached">${fmt(r.input_cached)}</span></td>`+
+    `<td class="right"><span class="other">${fmt(r.input_other)}</span></td>`+
+    `<td class="right"><span class="output">${fmt(r.output)}</span></td>`+
+    `<td class="right" style="color:var(--fg);font-weight:600">${hitRate(r.input_cached,r.input_other)}</td>`+
+    `<td class="right"><span class="total">${fmt(r.total)}</span></td>`+
+    `<td class="right" style="color:var(--fg);font-weight:600" title="按内置单价表估算:国内模型 CNY、国外模型 USD">${fmtCost(curCur==='CNY'?r.cost_cny:r.cost_usd)}</td>`+
+    `</tr>`
+  ).join('');
+  let pages='';
+  for(let i=1;i<=totalPages;i++){
+    pages+=`<button class="${i===recentPage?'on':''}" data-p="${i}">${i}</button>`;
+  }
+  $('pager').innerHTML=
+    `<span class="info">第 ${recentPage} / ${totalPages} 页 · 共 ${recent.length} 条${capped?'(已达上限)':''}${srcNote}</span>`+
+    `<button id="pgPrev" ${recentPage<=1?'disabled':''}>上一页</button>`+
+    pages+
+    `<button id="pgNext" ${recentPage>=totalPages?'disabled':''}>下一页</button>`;
+  $('pgPrev').onclick=()=>{if(recentPage>1){recentPage--;renderRecent()}};
+  $('pgNext').onclick=()=>{if(recentPage<totalPages){recentPage++;renderRecent()}};
+  $('pager').querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>{recentPage=Number(b.dataset.p);renderRecent()});
+}
+
+/* ---- 交互 ---- */
+document.querySelectorAll('#tabs .tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); curW=b.dataset.w; load();
+});
+document.querySelectorAll('#modelTable th').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k; if(!k) return;
+  if(sortK===k){sortDir=-sortDir}else{sortK=k;sortDir=-1}
+  renderTable();
+});
+$('btn-refresh').onclick=load;
+/* 币种切换 */
+$('curSwitch').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  curCur=b.dataset.c;
+  $('curSwitch').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  renderCards();renderTable();renderRecent();
+  try{localStorage.setItem('data_stats_cur',curCur)}catch(e){}
+});
+$('btn-theme').onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme')==='dark'?'':'dark';
+  document.documentElement.setAttribute('data-theme',cur);
+  try{localStorage.setItem('data_stats_theme',cur)}catch(e){}
+};
+(function(){
+  let t='';
+  try{
+    t=localStorage.getItem('data_stats_theme')||'';
+    const c=localStorage.getItem('data_stats_cur')||'';
+    if(c==='CNY'||c==='USD'){curCur=c;}
+  }catch(e){}
+  if(t)document.documentElement.setAttribute('data-theme',t);
+  $('curSwitch').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===curCur));
+})();
+bridge.ready().then(load);
+</script>
+</body>
+</html>

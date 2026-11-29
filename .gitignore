@@ -1,0 +1,15 @@
+# 忽略：Python 产物
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 测试生成物（测试脚本自己会重建，不入库）
+tests/test_main.db
+tests/test_local.db
+tests/test_local_tz.db
+tests/test_iso_t.db
+tests/test_report*.png
+
+# 本地配置（真实密钥只留本机）
+data/
+*.log

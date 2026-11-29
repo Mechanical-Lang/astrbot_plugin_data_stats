@@ -1,0 +1,59 @@
+{
+  "default_window": {
+    "description": "默认统计时间窗口",
+    "type": "string",
+    "hint": "可选:12h / 1d / 1w / 2w / 1m,分别对应 12小时 / 1天 / 1周 / 2周 / 1月。聊天中也可用「数据统计 1周」临时切换。",
+    "default": "1d"
+  },
+  "enable_event_capture": {
+    "description": "是否启用事件捕获(本地兜底数据源)",
+    "type": "bool",
+    "hint": "开启后每次模型调用完成会实时写入本地库,作为主库 provider_stats 不可用时的兜底数据源。",
+    "default": true
+  },
+  "event_capture_platforms": {
+    "description": "事件捕获平台列表",
+    "type": "list",
+    "hint": "仅影响兜底数据;主库 provider_stats 数据不受此配置影响。",
+    "default": [
+      "aiocqhttp",
+      "webchat"
+    ]
+  },
+  "retention_days": {
+    "description": "本地兜底数据保留天数",
+    "type": "int",
+    "hint": "超过该天数的本地事件捕获明细将在启动时清理。",
+    "default": 365
+  },
+  "max_model_rows": {
+    "description": "明细表格最多显示模型数",
+    "type": "int",
+    "hint": "0 表示不限制;限制时仅显示消耗最高的前 N 个模型。",
+    "default": 30
+  },
+  "font_path": {
+    "description": "图表中文字体文件路径",
+    "type": "string",
+    "hint": "留空自动检测系统字体(微软雅黑 / Noto Sans CJK / 文泉驿 等)。若图片中文显示为方块,请在此填写字体文件绝对路径,例如 C:/Windows/Fonts/msyh.ttc。",
+    "default": ""
+  },
+  "deepseek_api_key": {
+    "description": "DeepSeek API Key(可选)",
+    "type": "string",
+    "hint": "填写后在仪表盘顶部显示 DeepSeek 账户实时余额(通过官方 /user/balance 接口),用于核对估算费用。仅在 DeepSeek 开放平台 https://platform.deepseek.com 获取。",
+    "default": ""
+  },
+  "cost_adjust": {
+    "description": "费用修正系数",
+    "type": "float",
+    "hint": "默认 1.0。与 DeepSeek 平台账单核对后微调估算:平台实际扣费高于估算时填 >1(如 1.25),低于则填 <1。",
+    "default": 1.0
+  },
+  "capture_provider_calls": {
+    "description": "捕获主库未记录的 LLM 调用(补充数据流)",
+    "type": "bool",
+    "hint": "开启后在 provider 的 text_chat 上挂只读观察器,把上下文压缩、图片描述、webchat 标题、知识库修复、插件直接调用等原本不进 provider_stats 的用量补进统计(渠道显示为「补充·xxx」)。agent 主循环不计入补充,避免与主库重复。关掉后行为与旧版一致。",
+    "default": false
+  }
+}

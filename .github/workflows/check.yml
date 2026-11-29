@@ -1,0 +1,48 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装测试依赖
+        run: python -m pip install --quiet matplotlib
+
+      - name: Python 语法
+        run: python -m compileall -q .
+
+      - name: 元数据校验
+        run: |
+          python - <<'EOF'
+          import re
+          t = open('metadata.yaml', encoding='utf-8').read()
+          for k in ('name', 'display_name', 'author', 'version', 'desc', 'repo'):
+              assert re.search(rf'^{k}\s*:', t, re.M), f'metadata.yaml 缺少 {k}'
+          assert not re.search(r'^version:\s*"v', t, re.M), 'version 不要带 v 前缀'
+          assert re.search(r'^author:\s*Mechanical_Lang\s*$', t, re.M), 'author 必须是 Mechanical_Lang'
+          assert re.search(r'^repo:\s*"https://github\.com/', t, re.M), 'repo 必须填 https 地址'
+          meta = re.search(r'^version:\s*"([^"]+)"', t, re.M).group(1)
+          code = re.search(r'"astrbot_plugin_data_stats",\s*\n\s*"Mechanical_Lang",', open('main.py', encoding='utf-8').read())
+          assert code, 'main.py 的 @register 作者不是 Mechanical_Lang'
+          ver = re.search(r'\n\s*"([0-9.]+)",\n\s*"",\n\)\nclass DataStatsPlugin', open('main.py', encoding='utf-8').read())
+          assert ver and ver.group(1) == meta, f'版本不一致：metadata={meta} main.py={ver.group(1) if ver else "?"}'
+          print(f'metadata OK, version={meta}')
+          EOF
+
+      - name: 离线测试（捕获 / 去重 / 合并）
+        run: python tests/test_capture.py
+
+      - name: 离线测试（统计 / 渲染 / 计价）
+        run: python tests/test_render.py
+
+      - name: 敏感串扫描
+        run: python tools/scan_secrets.py .
