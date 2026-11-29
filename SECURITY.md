@@ -34,4 +34,4 @@
 
 ## 版本说明
 
-只对**最新 Release** 提供修复。旧版本请先升级：https://github.com/Mechanical-Lang/astrbot-plugin-data-stats/releases
+只对**最新 Release** 提供修复。旧版本请先升级：https://github.com/Mechanical-Lang/astrbot_plugin_data_stats/releases

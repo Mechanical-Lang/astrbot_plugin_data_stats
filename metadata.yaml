@@ -5,4 +5,4 @@ help: 发送「数据统计」查看默认 1 天统计;发送「数据统计 1�
 version: "1.1.1"
 astrbot_version: ">=4.26"
 author: Mechanical_Lang
-repo: "https://github.com/Mechanical-Lang/astrbot-plugin-data-stats"
+repo: "https://github.com/Mechanical-Lang/astrbot_plugin_data_stats"

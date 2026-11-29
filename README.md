@@ -15,7 +15,7 @@
 1. 克隆或下载本仓库,把整个目录放到 AstrBot 的 `data/plugins/astrbot_plugin_data_stats`（目录名必须与 `metadata.yaml` 的 `name` 一致）:
    ```
    cd <AstrBot>/data/plugins
-   git clone https://github.com/Mechanical-Lang/astrbot-plugin-data-stats astrbot_plugin_data_stats
+   git clone https://github.com/Mechanical-Lang/astrbot_plugin_data_stats astrbot_plugin_data_stats
    ```
 2. 安装依赖（建议用 AstrBot 的 venv）:`pip install -r requirements.txt`（仅 `matplotlib`，用于渲染图片）。
 3. 在 AstrBot 管理面板重载插件或重启 AstrBot；日志出现 `astrbot_plugin_data_stats` 且面板「加载失败插件」为空即可。
