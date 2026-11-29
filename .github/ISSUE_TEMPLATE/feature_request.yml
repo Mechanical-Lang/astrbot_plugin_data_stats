@@ -1,0 +1,26 @@
+name: 功能建议
+description: 提出新功能或改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 想解决什么问题
+      description: 先说场景，再说功能
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你设想的做法
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及哪部分
+      options:
+        - 聊天指令出图
+        - 网页仪表盘
+        - 计费/口径
+        - 数据源/捕获
+        - 其他

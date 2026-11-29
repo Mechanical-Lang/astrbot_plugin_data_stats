@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题
+    url: https://github.com/Mechanical-Lang/astrbot_plugin_data_stats/security/advisories/new
+    about: 漏洞、密钥泄露等问题请走私密报告，不要公开开 issue。

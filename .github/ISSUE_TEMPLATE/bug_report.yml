@@ -1,0 +1,54 @@
+name: Bug 报告
+description: 报告一个可复现的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索现有 issue，确认不是重复问题。贴日志时去掉 API Key、QQ 号等隐私信息。
+  - type: input
+    id: version
+    attributes:
+      label: 插件版本
+      description: metadata.yaml 里的 version，或插件面板显示的版本
+      placeholder: "1.1.2"
+    validations:
+      required: true
+  - type: input
+    id: astrbot
+    attributes:
+      label: AstrBot 版本
+      placeholder: "4.29.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: 出问题的通道
+      options:
+        - 聊天指令出图
+        - 网页仪表盘
+        - 两者都有
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 发送「数据统计 1天」
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志(已脱敏)
+      render: text

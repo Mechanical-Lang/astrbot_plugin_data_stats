@@ -53,7 +53,7 @@ from .core.render import render_report, setup_chinese_font
 @register(
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
-    "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中与总消耗分色显示,返回明细表格",
+    "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
     "1.1.2",
     "",
 )
