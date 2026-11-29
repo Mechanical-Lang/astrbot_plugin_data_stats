@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.4
+AstrBot 插件 · 数据统计 v1.1.5
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -13,10 +13,11 @@ AstrBot 插件 · 数据统计 v1.1.4
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.4
+版本: 1.1.5
 """
 
 import asyncio
+import math
 import os
 import sqlite3
 import time
@@ -60,7 +61,7 @@ FALLBACK_CHECK_INTERVAL = 60
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
-    "1.1.4",
+    "1.1.5",
     "",
 )
 class DataStatsPlugin(Star):
@@ -77,7 +78,7 @@ class DataStatsPlugin(Star):
         self._render_lock = asyncio.Lock()
         self._io_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="data_stats_io")
         self._stopping = False
-        self._last_stats_at = 0.0                  # 「数据统计」上次出图时刻(monotonic),用于冷却
+        self._stats_cooldowns: dict[str, float] = {}  # 「数据统计」冷却:key=会话|发送者 → 上次出图时刻(monotonic)
         self._fallback_checked_at = 0.0            # 兜底写库状态上次检查时刻(monotonic)
         self._fallback_skip = False                # True=主库正在记账,本次不写兜底
         self._fallback_state: Optional[bool] = None  # 上次状态(用于状态变化时打日志)
@@ -336,17 +337,28 @@ class DataStatsPlugin(Star):
             yield event.plain_result("查看运行状态请发送「数据统计模式」(需管理员权限)")
             return
 
-        # 冷却:每次出图后 N 秒内再触发直接回提示,避免连续渲染拖慢主循环
+        # 冷却:同一个会话里的同一个人 N 秒内重复触发,直接回提示,不重复查询与渲染
         cooldown = max(0, int(getattr(self.plugin_config, "cooldown_seconds", 5) or 0))
         if cooldown:
+            try:
+                sender = str(event.get_sender_id() or "")
+            except Exception:
+                sender = ""
+            cd_key = f"{getattr(event, 'unified_msg_origin', '')}|{sender}"
             now = time.monotonic()
-            elapsed = now - self._last_stats_at
-            if self._last_stats_at and elapsed < cooldown:
+            last = self._stats_cooldowns.get(cd_key, 0.0)
+            elapsed = now - last
+            if last and elapsed < cooldown:
                 yield event.plain_result(
-                    f"数据统计 {cooldown} 秒冷却中,请 {int(cooldown - elapsed) + 1} 秒后再试"
+                    f"数据统计 {cooldown} 秒冷却中,请 {math.ceil(cooldown - elapsed)} 秒后再试"
                 )
                 return
-            self._last_stats_at = now
+            self._stats_cooldowns[cd_key] = now
+            # 定期清理过期键,避免长期运行字典无限增长
+            if len(self._stats_cooldowns) > 1000:
+                expire = now - cooldown * 4
+                for key in [k for k, ts in self._stats_cooldowns.items() if ts < expire]:
+                    self._stats_cooldowns.pop(key, None)
 
         window_key = parse_window_arg(sub) or self.plugin_config.default_window
         _start, _end, label, _gran = rolling_window(window_key)
