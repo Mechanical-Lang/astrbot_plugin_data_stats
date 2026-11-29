@@ -327,7 +327,7 @@ function renderCards(){
   const cards=[
     {k:'全部模型总消耗',v:fmt(g.total),color:C.total,strip:'var(--c-total)'},
     {k:'命中缓存',v:fmt(g.input_cached),color:C.cached,strip:'var(--c-cached)'},
-    {k:'未命中',v:fmt((g.input_other||0)+(g.output||0)),color:C.other,strip:'var(--c-other)'},
+    {k:'未命中输入',v:fmt(g.input_other),color:C.other,strip:'var(--c-other)'},
     {k:'输出',v:fmt(g.output),color:C.output,strip:'var(--c-output)'},
     {k:'调用次数',v:fmt(g.call_count),color:'var(--fg)',strip:'var(--border-strong)'},
     {k:'预估费用',v:fmtCost(costVal),color:curCur==='CNY'?'#c62828':'#2e7d32',strip:curCur==='CNY'?'#c62828':'#2e7d32',title:'按内置单价表估算:国内模型 CNY、国外模型 USD'},

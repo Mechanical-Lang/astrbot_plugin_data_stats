@@ -8,7 +8,7 @@
 - 展示窗口内 **每个时段(小时/天)消耗了多少 Token**(堆叠图 + 峰值标注)
 - 每次查询返回一张明细表格图片
 
-![预览](preview.png?v=20261129-live)
+![预览](preview.png?v=1.1.2-20261129)
 
 > 上图由**当前版本代码**直接读本机 AstrBot 主库 `provider_stats` 渲染（过去 1 天，含补充捕获行）；模型名与用量随时间变化，重跑 `python tests/test_render.py` 可复现版式。
 
@@ -140,3 +140,4 @@ python tools/scan_secrets.py . # 敏感串扫描（CI 用同一份规则）
 ## 许可
 
 MIT License，版权人 `Mechanical_Lang`。采集与统计都在本地完成，不上传任何数据。
+

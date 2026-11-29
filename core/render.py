@@ -142,12 +142,13 @@ def render_report(report: StatsReport, out_path: str, font_path: str = "", max_r
     ax_title.text(0.0, 0.14, f"数据源:{source_txt}", fontsize=11, color="#888888", transform=ax_title.transAxes)
 
     # 汇总卡片(右侧)
-    card_x = 0.55
-    card_w = 0.115
+    card_x = 0.53
+    card_w = 0.094
     cards = [
         ("全部模型总消耗", grand.total, COLOR_TOTAL, "#e8f1fb"),
         ("命中缓存", grand.input_cached, COLOR_CACHED, "#e6f4ea"),
-        ("未命中", grand.miss, COLOR_OTHER, "#fdeedd"),
+        ("未命中输入", grand.input_other, COLOR_OTHER, "#fdeedd"),
+        ("输出", grand.output, COLOR_OUTPUT, "#f3e8fd"),
         ("调用次数", grand.call_count, "#607d8b", "#eceff1"),
     ]
     for i, (label, value, color, bg) in enumerate(cards):
@@ -156,9 +157,9 @@ def render_report(report: StatsReport, out_path: str, font_path: str = "", max_r
                                          transform=ax_title.transAxes, facecolor=bg,
                                          edgecolor="none", zorder=2))
         ax_title.text(x + (card_w - 0.012) / 2, 0.66, label, ha="center", va="center",
-                      fontsize=10.5, color="#666666", transform=ax_title.transAxes, zorder=3)
+                      fontsize=9.5, color="#666666", transform=ax_title.transAxes, zorder=3)
         ax_title.text(x + (card_w - 0.012) / 2, 0.38, _fmt(value), ha="center", va="center",
-                      fontsize=15, fontweight="bold", color=color, transform=ax_title.transAxes, zorder=3)
+                      fontsize=13, fontweight="bold", color=color, transform=ax_title.transAxes, zorder=3)
 
     # ---------- 分模型明细表格 ----------
     ax_table = fig.add_subplot(gs[1])
@@ -212,7 +213,7 @@ def render_report(report: StatsReport, out_path: str, font_path: str = "", max_r
                 if val == "-":
                     cell.get_text().set_color("#aaaaaa")
         ax_table.text(0.0, -0.06,
-                      "注:未命中 = 未命中缓存输入 + 输出  ·  命中缓存、未命中输入、输出、总消耗分别以绿 / 橙 / 紫 / 蓝区分"
+                      "注:总消耗 = 命中缓存 + 未命中输入 + 输出  ·  命中缓存、未命中输入、输出、总消耗分别以绿 / 橙 / 紫 / 蓝区分"
                       + (f"  ·  仅显示前 {max_rows} 个模型,其余 {truncated} 个模型未列出" if truncated else ""),
                       fontsize=9.5, color="#888888", transform=ax_table.transAxes)
 

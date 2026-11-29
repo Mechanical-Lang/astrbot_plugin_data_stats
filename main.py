@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.1
+AstrBot 插件 · 数据统计 v1.1.2
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -13,7 +13,7 @@ AstrBot 插件 · 数据统计 v1.1.1
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.1
+版本: 1.1.2
 """
 
 import asyncio
@@ -54,7 +54,7 @@ from .core.render import render_report, setup_chinese_font
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中与总消耗分色显示,返回明细表格",
-    "1.1.1",
+    "1.1.2",
     "",
 )
 class DataStatsPlugin(Star):
