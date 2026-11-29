@@ -55,5 +55,11 @@
     "type": "bool",
     "hint": "开启后在 provider 的 text_chat 上挂只读观察器,把上下文压缩、图片描述、webchat 标题、知识库修复、插件直接调用等原本不进 provider_stats 的用量补进统计(渠道显示为「补充·xxx」)。agent 主循环不计入补充,避免与主库重复。关掉后行为与旧版一致。",
     "default": false
+  },
+  "cooldown_seconds": {
+    "description": "「数据统计」聊天指令冷却秒数",
+    "type": "int",
+    "hint": "每次出图后 N 秒内再次触发只回提示、不重复渲染,防止群里连续刷指令拖慢机器人。默认 5 秒;填 0 关闭冷却。",
+    "default": 5
   }
 }

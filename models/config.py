@@ -42,6 +42,7 @@ class DataStatsConfig:
     deepseek_api_key: str = ""                     # DeepSeek API Key(可选,用于查询真实余额)
     cost_adjust: float = 1.0                        # 费用修正系数(与平台账单核对后校准)
     capture_provider_calls: bool = False            # 捕获主库未记录的 LLM 调用(压缩/图片描述/标题/插件直调)
+    cooldown_seconds: int = 5                       # 「数据统计」聊天指令冷却秒数(0=不冷却)
 
     @classmethod
     def from_dict(cls, config: Dict[str, Any]) -> "DataStatsConfig":
@@ -58,6 +59,7 @@ class DataStatsConfig:
             deepseek_api_key=str(config.get("deepseek_api_key", "") or "").strip(),
             cost_adjust=_as_float(config.get("cost_adjust"), 1.0),
             capture_provider_calls=_as_bool(config.get("capture_provider_calls"), False),
+            cooldown_seconds=_as_int(config.get("cooldown_seconds"), 5),
         )
 
     def validate(self) -> bool:
@@ -65,6 +67,8 @@ class DataStatsConfig:
             raise ValueError("数据保留天数不能小于 1 天")
         if self.max_model_rows < 0:
             raise ValueError("最大模型行数不能为负数")
+        if self.cooldown_seconds < 0:
+            raise ValueError("冷却秒数不能为负数")
         if self.default_window not in ("12h", "1d", "1w", "2w", "1m"):
             self.default_window = "1d"
         return True

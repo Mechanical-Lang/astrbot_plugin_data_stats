@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.2
+AstrBot 插件 · 数据统计 v1.1.3
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -13,7 +13,7 @@ AstrBot 插件 · 数据统计 v1.1.2
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.2
+版本: 1.1.3
 """
 
 import asyncio
@@ -54,7 +54,7 @@ from .core.render import render_report, setup_chinese_font
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
-    "1.1.2",
+    "1.1.3",
     "",
 )
 class DataStatsPlugin(Star):
@@ -71,6 +71,7 @@ class DataStatsPlugin(Star):
         self._render_lock = asyncio.Lock()
         self._io_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="data_stats_io")
         self._stopping = False
+        self._last_stats_at = 0.0                  # 「数据统计」上次出图时刻(monotonic),用于冷却
         self._main_db_path: Optional[str] = None   # 主库路径缓存(探测一次,失败可重探)
         self._main_db_probed = False
 
@@ -275,6 +276,18 @@ class DataStatsPlugin(Star):
         if sub == "模式":
             yield event.plain_result("查看运行状态请发送「数据统计模式」(需管理员权限)")
             return
+
+        # 冷却:每次出图后 N 秒内再触发直接回提示,避免连续渲染拖慢主循环
+        cooldown = max(0, int(getattr(self.plugin_config, "cooldown_seconds", 5) or 0))
+        if cooldown:
+            now = time.monotonic()
+            elapsed = now - self._last_stats_at
+            if self._last_stats_at and elapsed < cooldown:
+                yield event.plain_result(
+                    f"数据统计 {cooldown} 秒冷却中,请 {int(cooldown - elapsed) + 1} 秒后再试"
+                )
+                return
+            self._last_stats_at = now
 
         window_key = parse_window_arg(sub) or self.plugin_config.default_window
         _start, _end, label, _gran = rolling_window(window_key)
