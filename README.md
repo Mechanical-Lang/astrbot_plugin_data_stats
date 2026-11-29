@@ -93,6 +93,8 @@
 | `max_model_rows` | 明细表格最多显示模型数(0=不限制) | `30` |
 | `font_path` | 图表中文字体路径,留空自动检测 | `""` |
 | `deepseek_api_key` | DeepSeek API Key(可选,仪表盘显示官方余额) | `""` |
+| `cost_adjust` | 费用修正系数,与官方账单核对后微调估算(<1 下调、>1 上调) | `1.0` |
+| `capture_provider_calls` | 额外捕获主库未记录的 LLM 调用(上下文压缩、图片描述、webchat 标题、知识库修复、插件直接调用等),用量以「补充·渠道」计入;agent 主循环不计入以避免重复 | `false` |
 
 **字体提示**:插件会自动检测微软雅黑 / Noto Sans CJK / 文泉驿等常见中文字体。若图片中文显示为方块,请在配置中填写 `font_path`(如 `C:/Windows/Fonts/msyh.ttc`)。
 

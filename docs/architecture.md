@@ -134,6 +134,15 @@ class StatsReport:     # 一次查询结果
 - `_extract_model_info()`:从 response/run_context 递归提取模型与提供商名,末位兜底通过 `umo` 反查主库
 - 写入线程池异步执行(不阻塞事件循环),SQLite `busy_timeout` 兜底并发
 
+### 8.1 provider 级直接调用捕获(补充数据流,可选)
+
+`capture_provider_calls`(默认关闭)打开后,`main.py` 在 provider 的 `text_chat` 上挂只读观察器,把**不进 `provider_stats`** 的调用补进本地库 `llm_calls`:
+
+- 覆盖上下文压缩、图片/语音描述、webchat 会话标题、知识库修复、插件直接调用等场景
+- 行内 `channel` 标记来源,统计时以「补充·xxx」出现在模型明细里
+- `channel == "agent"` 的行(agent 主循环)不计入补充,避免与主库重复计数
+- 关闭后行为与旧版一致;不需要额外数据源时保持关闭可少一层开销
+
 ## 9. 部署与生命周期
 
 - `initialize()`:注册网页 API + 清理本地兜底库过期数据(`retention_days`)
