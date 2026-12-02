@@ -2,10 +2,17 @@ name: astrbot_plugin_data_stats
 display_name: 数据统计
 desc: 统计全部模型 Token 消耗,支持 12小时 / 1天 / 1周 / 2周 / 1月 时间窗口切换;命中缓存、未命中输入、输出与总消耗分色显示,每次查询返回明细表格图片。
 help: 发送「数据统计」查看默认 1 天统计;发送「数据统计 1周」切换时间窗口(支持 12小时 / 1天 / 1周 / 2周 / 1月);发送「数据统计模式」查看运行状态(管理员)。
-version: "1.1.6"
+version: "1.1.7"
 astrbot_version: ">=4.26"
 author: Mechanical_Lang
 repo: "https://github.com/Mechanical-Lang/astrbot_plugin_data_stats"
+
+# 4.30 起左侧「扩展功能」列表标题读 views 声明（页面本体在 pages/stats/index.html，自动回退）
+views:
+  - name: stats
+    title: "数据统计"
+    description: "分时间窗口查看模型调用次数、Token 与缓存命中"
+    target: plugin_page
 
 
 

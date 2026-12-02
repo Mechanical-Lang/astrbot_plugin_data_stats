@@ -2,6 +2,11 @@
 
 格式：`## [版本] - YYYY-MM-DD`，只记对外可见的行为变化。
 
+## [1.1.7] - 2026-12-03
+
+- 适配 AstrBot 4.30.0 左侧「扩展功能」入口标题：`metadata.yaml` 新增 `views` 声明（`stats` → 「数据统计」+ 说明），列表与页面标题不再回落成目录名 `stats`。
+- 页面与接口未动（仍是 `pages/stats/index.html`，4.30 在 `views/stats/index.html` 缺失时自动回退）；台账读取与统计口径不变。
+
 ## [1.1.6] - 2026-12-02
 
 - 适配 AstrBot **4.30.0** 新台账：原生对话与插件直调改写入 `chat_request_stats`，`provider_stats` 只保留历史行。统计改为“`chat_request_stats`（窗口内）+ `provider_stats`（历史）”合并读取，明细列表同样合并。
