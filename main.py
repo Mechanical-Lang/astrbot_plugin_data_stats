@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.5
+AstrBot 插件 · 数据统计 v1.1.6
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -13,7 +13,7 @@ AstrBot 插件 · 数据统计 v1.1.5
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.5
+版本: 1.1.6
 """
 
 import asyncio
@@ -42,6 +42,7 @@ from .core.api import ApiHandler
 from .core.stats import (
     StatsReport,
     _normalize_dt,
+    main_db_has_ledger,
     merge_direct_calls,
     parse_window_arg,
     query_local_stats,
@@ -61,7 +62,7 @@ FALLBACK_CHECK_INTERVAL = 60
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
-    "1.1.5",
+    "1.1.6",
     "",
 )
 class DataStatsPlugin(Star):
@@ -179,7 +180,8 @@ class DataStatsPlugin(Star):
                 conn = sqlite3.connect(path, timeout=5)
                 try:
                     row = conn.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='provider_stats'"
+                        "SELECT 1 FROM sqlite_master WHERE type='table'"
+                        " AND name IN ('provider_stats','chat_request_stats')"
                     ).fetchone()
                     return bool(row)
                 finally:
@@ -235,12 +237,23 @@ class DataStatsPlugin(Star):
             try:
                 conn = sqlite3.connect(main_path, timeout=5)
                 try:
-                    row = conn.execute(
-                        "SELECT MAX(created_at) FROM provider_stats WHERE status='completed'"
-                    ).fetchone()
+                    # 4.30.0 起原生对话写 chat_request_stats,provider_stats 只剩历史
+                    candidates = []
+                    for table in ("chat_request_stats", "provider_stats"):
+                        try:
+                            row = conn.execute(
+                                f"SELECT MAX(created_at) FROM {table} WHERE status='completed'"
+                            ).fetchone()
+                            if row and row[0]:
+                                candidates.append(row[0])
+                        except sqlite3.Error:
+                            continue
                 finally:
                     conn.close()
-                last_dt = _normalize_dt(row[0]) if row else None
+                stamps = [
+                    _normalize_dt(v) for v in candidates if _normalize_dt(v) is not None
+                ]
+                last_dt = max(stamps) if stamps else None
                 if last_dt is not None:
                     age = (datetime.now(timezone.utc) - last_dt).total_seconds()
                     recent = age < FALLBACK_GRACE_SECONDS
@@ -290,7 +303,8 @@ class DataStatsPlugin(Star):
         report = await asyncio.get_running_loop().run_in_executor(None, query_base)
 
         # 补充数据流:压缩 / 图片描述 / 会话标题 / 知识库 / 插件直调(agent 主循环不算,避免重复)
-        if self.capture is not None:
+        # 4.30.0 的 chat_request_stats 已覆盖插件直调(带 plugin_id),再并补充会重复计数 → 跳过
+        if self.capture is not None and not main_db_has_ledger(self._main_db_path or ""):
             try:
                 report = await asyncio.get_running_loop().run_in_executor(
                     None, merge_direct_calls, report,
@@ -413,12 +427,17 @@ class DataStatsPlugin(Star):
             main_path = self._resolve_main_db_path()
             provider_ok = bool(main_path)
             provider_count = 0
+            ledger_count = 0
             if main_path:
                 try:
                     conn = sqlite3.connect(main_path, timeout=5)
                     try:
                         row = conn.execute("SELECT COUNT(*) FROM provider_stats").fetchone()
                         provider_count = int(row[0] or 0)
+                        row = conn.execute(
+                            "SELECT COUNT(*) FROM chat_request_stats"
+                        ).fetchone()
+                        ledger_count = int(row[0] or 0)
                     finally:
                         conn.close()
                 except Exception:
@@ -434,17 +453,18 @@ class DataStatsPlugin(Star):
                 hook_direct = self.db.count_llm_calls(24) - hook_agent
             except Exception:
                 pass
-            return (main_path, provider_ok, provider_count, local_count, font_name,
-                    hook_agent, hook_direct)
+            return (main_path, provider_ok, provider_count, ledger_count, local_count,
+                    font_name, hook_agent, hook_direct)
 
         # 诊断含 SQLite IO 与字体扫描,整体放入线程池避免阻塞事件循环
-        (main_path, provider_ok, provider_count, local_count, font_name,
+        (main_path, provider_ok, provider_count, ledger_count, local_count, font_name,
          hook_agent, hook_direct) = await asyncio.get_running_loop().run_in_executor(None, diag)
 
         lines = [
             "数据统计 · 当前模式",
             f"默认窗口:{self.plugin_config.default_window}(12小时/1天/1周/2周/1月)",
-            f"主库 provider_stats:{'可用' if provider_ok else '不可用'}(记录 {provider_count} 条)",
+            f"主库 provider_stats:{'可用' if provider_ok else '不可用'}(记录 {provider_count} 条,4.30 前历史)",
+            f"主库 chat_request_stats:{ledger_count} 条(4.30+ 请求台账)" if ledger_count else "主库 chat_request_stats:无(当前 AstrBot 未使用台账或版本较早)",
             f"主库路径:{main_path or '未找到'}",
             f"事件捕获:{'开启' if self.plugin_config.enable_event_capture else '关闭'}",
             f"事件捕获平台:{', '.join(self.plugin_config.event_capture_platforms)}",
@@ -690,3 +710,4 @@ class DataStatsPlugin(Star):
                 pass
 
         return str(model_name or "unknown")[:120], str(provider_name or "unknown")[:100]
+

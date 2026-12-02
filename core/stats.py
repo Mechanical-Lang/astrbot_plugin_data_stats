@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -16,6 +17,29 @@ from typing import Any, Iterable, Optional
 from zoneinfo import ZoneInfo
 
 CST = ZoneInfo("Asia/Shanghai")
+
+# AstrBot 4.30.0 起改用请求级台账 chat_request_stats 记账,
+# provider_stats 只保留 4.30 之前的历史行(原生对话不再写入)。
+CHAT_LEDGER_TABLE = "chat_request_stats"
+
+
+def main_db_has_ledger(db_path: str) -> bool:
+    """主库是否存在 4.30+ 的请求台账表(chat_request_stats)"""
+    if not db_path or not os.path.exists(db_path):
+        return False
+    try:
+        conn = sqlite3.connect(db_path, timeout=5)
+        try:
+            return bool(
+                conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (CHAT_LEDGER_TABLE,),
+                ).fetchone()
+            )
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
 
 # 窗口定义:key -> (时长, 标签, 桶粒度)
 # today 为特殊窗口:从北京时间 0 点到现在,由 rolling_window 特判
@@ -470,19 +494,41 @@ def query_recent_sessions(db_path: str, limit: int = 100, source: str = "provide
                 conv_sql = "NULL AS conversation_id"
             else:
                 conv_sql = "conversation_id"
-            rows = conn.execute(
-                f"""
-                SELECT umo, {conv_sql}, provider_model, provider_id, created_at,
-                       COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
-                       COALESCE(token_output,0)
-                FROM provider_stats
-                WHERE status='completed'
-                ORDER BY id DESC LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
+            rows = []
+            if "created_at" in cols:
+                rows = conn.execute(
+                    f"""
+                    SELECT umo, {conv_sql}, provider_model, provider_id, created_at,
+                           COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
+                           COALESCE(token_output,0)
+                    FROM provider_stats
+                    WHERE status='completed'
+                    ORDER BY id DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+            # 4.30+ 台账(UTC naive),按时间并入后统一排序
+            if main_db_has_ledger(db_path):
+                ledger_rows = conn.execute(
+                    """
+                    SELECT umo, conversation_id, provider_model, provider_id, created_at,
+                           COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
+                           COALESCE(token_output,0)
+                    FROM chat_request_stats
+                    WHERE status='completed'
+                    ORDER BY id DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                rows.extend(ledger_rows)
         finally:
             conn.close()
+
+        def _row_time(item):
+            dt = _normalize_dt(item[4])
+            return dt.timestamp() if dt else 0.0
+
+        rows = sorted(rows, key=_row_time, reverse=True)[:limit]
 
         out = []
         for umo, conv_id, model, prov, created_at, cached, other, output in rows:
@@ -550,7 +596,8 @@ def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(provider_stats)").fetchall()}
         required = {"provider_model", "provider_id", "created_at",
                     "token_input_cached", "token_input_other", "token_output"}
-        if not required.issubset(cols):
+        has_ledger_table = main_db_has_ledger(db_path)
+        if not required.issubset(cols) and not has_ledger_table:
             raise RuntimeError("provider_stats 表缺少必要字段,请升级 AstrBot 或改用事件捕获数据源")
 
         tz_mode, sep = _probe_provider_stats_meta(conn)
@@ -558,18 +605,44 @@ def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
         start_str = _window_boundary_str(start, tz_mode, " ")
         end_str = _window_boundary_str(end, tz_mode, " ")
 
-        rows = conn.execute(
-            f"""
-            SELECT provider_model, provider_id, created_at,
-                   COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
-                   COALESCE(token_output,0)
-            FROM provider_stats
-            WHERE status='completed'
-              AND {_NORM_TIME_SQL} >= ? AND {_NORM_TIME_SQL} < ?
-            ORDER BY created_at ASC
-            """,
-            (start_str, end_str),
-        ).fetchall()
+        rows = []
+        if required.issubset(cols):
+            rows = conn.execute(
+                f"""
+                SELECT provider_model, provider_id, created_at,
+                       COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
+                       COALESCE(token_output,0)
+                FROM provider_stats
+                WHERE status='completed'
+                  AND {_NORM_TIME_SQL} >= ? AND {_NORM_TIME_SQL} < ?
+                ORDER BY created_at ASC
+                """,
+                (start_str, end_str),
+            ).fetchall()
+
+        # 4.30.0+:原生对话/插件直调统一写入 chat_request_stats(UTC naive),
+        # 与 provider_stats 的历史行按时间拼接;两表时间段不重叠,不会重复。
+        ledger_start = _window_boundary_str(start, "utc", " ")
+        ledger_end = _window_boundary_str(end, "utc", " ")
+        if main_db_has_ledger(db_path):
+            ledger_cols = {
+                r[1]
+                for r in conn.execute(f"PRAGMA table_info({CHAT_LEDGER_TABLE})").fetchall()
+            }
+            if {"provider_model", "provider_id", "created_at"}.issubset(ledger_cols):
+                ledger_rows = conn.execute(
+                    f"""
+                    SELECT provider_model, provider_id, created_at,
+                           COALESCE(token_input_cached,0), COALESCE(token_input_other,0),
+                           COALESCE(token_output,0)
+                    FROM {CHAT_LEDGER_TABLE}
+                    WHERE status='completed'
+                      AND {_NORM_TIME_SQL} >= ? AND {_NORM_TIME_SQL} < ?
+                    ORDER BY created_at ASC
+                    """,
+                    (ledger_start, ledger_end),
+                ).fetchall()
+                rows = ledger_rows + rows
     finally:
         conn.close()
 
