@@ -10,7 +10,7 @@
 
 ![预览](preview.png?v=1.1.2-20261129)
 
-> 上图由**当前版本代码**直接读本机 AstrBot 主库 `provider_stats` 渲染（过去 1 天，含补充捕获行）；模型名与用量随时间变化，重跑 `python tests/test_render.py` 可复现版式。
+> 上图由**当前版本代码**直接读本机 AstrBot 主库（`chat_request_stats` 台账 + `provider_stats` 历史，过去 1 天，含补充捕获行）渲染；模型名与用量随时间变化，重跑 `python tests/test_render.py` 可复现版式。
 
 ## 安装
 
@@ -77,10 +77,11 @@
 
 | 数据源 | 说明 |
 | --- | --- |
-| 主库 `provider_stats`(默认) | AstrBot 核心在每次对话模型调用后自动写入,包含 `token_input_cached` / `token_input_other` / `token_output` 缓存拆分,统计最准确 |
-| 本地事件捕获(兜底) | 主库不可用时,插件通过 `on_agent_done` 事件实时捕获每次模型调用写入本地库;主库近 15 分钟内有新记录时不再重复写,避免双写 |
+| 主库 `chat_request_stats`（4.30 台账，默认优先） | AstrBot **4.30.0** 起，原生对话与插件直调统一写入该表，包含 `token_input_cached` / `token_input_other` / `token_output` 缓存拆分，统计最准确 |
+| 主库 `provider_stats`（4.30 前历史） | 4.30 之前由核心写入的调用记录；与台账按时间窗口拼接读取，两表时间段不重叠，不会重复计数 |
+| 本地事件捕获(兜底) | 主库不可用时，插件通过 `on_agent_done` 事件实时捕获每次模型调用写入本地库；主库近 15 分钟内有新记录时不再重复写，避免双写 |
 
-统计仅包含 `status='completed'` 的调用,失败/中断的调用不计入。
+统计仅包含 `status='completed'` 的调用,失败/中断的调用不计入。页面顶部「数据源」标注会如实显示本次读到的表（`chat_request_stats+provider_stats` / `chat_request_stats` / `provider_stats` / 本地捕获）。
 
 ## 配置
 

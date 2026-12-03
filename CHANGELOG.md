@@ -2,6 +2,13 @@
 
 格式：`## [版本] - YYYY-MM-DD`，只记对外可见的行为变化。
 
+## [1.1.8] - 2026-12-03
+
+- 修正数据源标注：`/page/stats` 与 `/page/recent` 的 `source` 不再固定为 `provider_stats`，按实际命中输出 `chat_request_stats+provider_stats`（4.30 合并）、`chat_request_stats` 或 `provider_stats`；仪表盘顶部 badge 与「最近明细」随之显示真实来源，不再把 4.30 台账误标成旧表。
+- 兜底捕获按 umo 反查模型名时，先查 `chat_request_stats` 台账、再查 `provider_stats` 历史；4.30 新会话不会再落到 `unknown`。
+- 文档同步：README 数据源说明改为「4.30 台账 + 历史表合并」，`main.py` 文件头与内部注释同步更新。
+- 统计口径、计费、页面版式均未变。
+
 ## [1.1.7] - 2026-12-03
 
 - 适配 AstrBot 4.30.0 左侧「扩展功能」入口标题：`metadata.yaml` 新增 `views` 声明（`stats` → 「数据统计」+ 说明），列表与页面标题不再回落成目录名 `stats`。

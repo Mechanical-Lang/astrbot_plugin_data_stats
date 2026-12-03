@@ -12,7 +12,12 @@ from typing import Any
 from quart import jsonify, request as qreq
 from astrbot.api import logger
 
-from .stats import WINDOWS, query_recent_sessions, report_to_api
+from .stats import (
+    WINDOWS,
+    main_db_has_ledger,
+    query_recent_sessions,
+    report_to_api,
+)
 from .balance import fetch_deepseek_balance
 
 # 合法窗口参数(与 stats.WINDOWS 单一来源)
@@ -97,7 +102,12 @@ class ApiHandler:
             main_path = self.plugin._resolve_main_db_path()
             if main_path:
                 try:
-                    return "provider_stats", query_recent_sessions(main_path, limit, source="provider_stats")
+                    src = (
+                        "chat_request_stats+provider_stats"
+                        if main_db_has_ledger(main_path)
+                        else "provider_stats"
+                    )
+                    return src, query_recent_sessions(main_path, limit, source=src)
                 except Exception as e:
                     logger.debug(f"[data_stats] 主库最近对话查询失败,回退本地: {e}")
             local_path = str(self.plugin.data_dir / "data_stats.db")

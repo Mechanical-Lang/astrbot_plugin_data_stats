@@ -297,7 +297,12 @@ async function load(){
       db.textContent='DeepSeek 余额:'+sym+cny.total_balance;
       db.style.display='';
     }else{db.style.display='none'}
-    const src=d.source==='local_capture'?'本地事件捕获(兜底)':'主库 provider_stats';
+    const srcName=s=>({
+      'local_capture':'本地事件捕获(兜底)',
+      'chat_request_stats':'主库 chat_request_stats 台账',
+      'chat_request_stats+provider_stats':'主库 chat_request_stats + provider_stats(4.30 合并)'
+    })[s]||'主库 provider_stats';
+    const src=srcName(d.source);
     const adjNote=(d.cost_adjust&&d.cost_adjust!==1)?' · 费用系数 ×'+d.cost_adjust:'';
     const supNote=(d.supplement&&d.supplement.calls)?' · 补充 '+d.supplement.calls+' 次':'';
     const b=$('sourceBadge'); b.textContent='数据源:'+src+adjNote+supNote; b.style.display='';
@@ -452,7 +457,7 @@ function renderRecent(){
   if(recentPage>totalPages) recentPage=totalPages;
   const capped=recent.length>=RECENT_MAX;
   const srcNote=(recentSource&&data&&recentSource!==data.source)?
-    ' · 数据源:'+(recentSource==='local_capture'?'本地捕获':'主库'):'';
+    ' · 数据源:'+(recentSource==='local_capture'?'本地捕获':(recentSource.indexOf('chat_request_stats')>=0?'主库 4.30 台账':'主库')):'';
   const start=(recentPage-1)*PAGE_SIZE;
   const pageRows=recent.slice(start,start+PAGE_SIZE);
   tbody.innerHTML=pageRows.map(r=>

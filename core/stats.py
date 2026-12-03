@@ -479,14 +479,15 @@ def _short_session(parts: list[str], fallback: str = "") -> str:
 def query_recent_sessions(db_path: str, limit: int = 100, source: str = "provider_stats") -> list[dict]:
     """查询最近的对话消耗明细(按时间倒序,最多 limit 条)
 
-    source=provider_stats 读 AstrBot 主库;local_capture 读本地兜底库。
+    source=provider_stats / chat_request_stats / chat_request_stats+provider_stats 读 AstrBot 主库;
+    local_capture 读本地兜底库。
     """
     try:
         limit = max(1, min(int(limit or 100), 100))
     except (TypeError, ValueError):
         limit = 100
     rows: list[tuple] = []
-    if source == "provider_stats":
+    if source != "local_capture":
         conn = sqlite3.connect(db_path, timeout=10)
         try:
             cols = {r[1] for r in conn.execute("PRAGMA table_info(provider_stats)").fetchall()}
@@ -583,9 +584,11 @@ def query_recent_sessions(db_path: str, limit: int = 100, source: str = "provide
 
 
 def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
-    """从 AstrBot 主库 provider_stats 表查询全部对话模型的消耗统计。
+    """从 AstrBot 主库查询全部对话模型的消耗统计。
 
-    逐条读取调用明细,费用按每条调用时刻(DeepSeek 高峰/空闲)精确估算后聚合,
+    4.30.0+ 的原生对话与插件直调写在 chat_request_stats，4.30 之前的历史在
+    provider_stats；这里按时间窗口把两张表拼接读取（时间段不重叠，不会重复），
+    逐条读取调用明细，费用按每条调用时刻(DeepSeek 高峰/空闲)精确估算后聚合，
     比统一按单一价格估算更准确。
     """
     start, end, label, granularity = rolling_window(window_key)
@@ -622,6 +625,8 @@ def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
 
         # 4.30.0+:原生对话/插件直调统一写入 chat_request_stats(UTC naive),
         # 与 provider_stats 的历史行按时间拼接;两表时间段不重叠,不会重复。
+        has_prov_rows = bool(rows)
+        has_ledger_rows = False
         ledger_start = _window_boundary_str(start, "utc", " ")
         ledger_end = _window_boundary_str(end, "utc", " ")
         if main_db_has_ledger(db_path):
@@ -642,6 +647,7 @@ def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
                     """,
                     (ledger_start, ledger_end),
                 ).fetchall()
+                has_ledger_rows = bool(ledger_rows)
                 rows = ledger_rows + rows
     finally:
         conn.close()
@@ -668,7 +674,12 @@ def query_provider_stats(db_path: str, window_key: str) -> StatsReport:
         window_label=label,
         start_label=start.strftime("%Y-%m-%d %H:%M"),
         end_label=end.strftime("%Y-%m-%d %H:%M"),
-        source="provider_stats",
+        source=(
+            "chat_request_stats+provider_stats"
+            if has_prov_rows and has_ledger_rows
+            else "chat_request_stats" if has_ledger_rows
+            else "provider_stats"
+        ),
         granularity=granularity,
     )
     report.models = sorted(agg.values(), key=lambda m: (-m.total, -m.call_count))

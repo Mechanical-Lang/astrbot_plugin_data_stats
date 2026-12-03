@@ -1,5 +1,5 @@
 """
-AstrBot 插件 · 数据统计 v1.1.7
+AstrBot 插件 · 数据统计 v1.1.8
 
 功能:
 - 支持切换统计时间窗口:12小时 / 1天 / 1周 / 2周 / 1月
@@ -9,11 +9,11 @@ AstrBot 插件 · 数据统计 v1.1.7
 - 每次查询返回一张彩色明细表格图片
 
 数据源:
-1. AstrBot 主库 provider_stats(权威,由 AstrBot 核心写入,含缓存拆分)
+1. AstrBot 主库 chat_request_stats(4.30 台账,原生对话与插件直调) + provider_stats(4.30 前历史),两表按时间拼接
 2. 本地事件捕获表(兜底,on_agent_done 实时捕获)
 
 作者: Mechanical_Lang
-版本: 1.1.7
+版本: 1.1.8
 """
 
 import asyncio
@@ -62,7 +62,7 @@ FALLBACK_CHECK_INTERVAL = 60
     "astrbot_plugin_data_stats",
     "Mechanical_Lang",
     "统计全部模型 Token 消耗:支持 12小时/1天/1周/2周/1月 切换,命中缓存、未命中输入、输出与总消耗分色显示,返回明细表格",
-    "1.1.7",
+    "1.1.8",
     "",
 )
 class DataStatsPlugin(Star):
@@ -274,7 +274,7 @@ class DataStatsPlugin(Star):
     # 查询与渲染
     # ------------------------------------------------------------------
     async def _query_report(self, window_key: str) -> StatsReport:
-        """优先主库 provider_stats,不可用则回退本地事件捕获;开启捕获时并入直接调用"""
+        """优先主库(chat_request_stats 台账 + provider_stats 历史),不可用则回退本地事件捕获;开启捕获时并入直接调用"""
         def try_provider():
             main_path = self._resolve_main_db_path()
             if not main_path:
@@ -686,7 +686,7 @@ class DataStatsPlugin(Star):
             except Exception:
                 pass
 
-        # 通过 umo 反查主库 provider_stats,信息最可靠
+        # 通过 umo 反查主库(4.30 台账优先,其次 provider_stats 历史),信息最可靠
         if not model_name or not provider_name:
             try:
                 umo = str(getattr(event, "unified_msg_origin", "") or "").strip()
@@ -694,11 +694,18 @@ class DataStatsPlugin(Star):
                 if umo and main_path:
                     conn = sqlite3.connect(main_path, timeout=5)
                     try:
-                        row = conn.execute(
-                            "SELECT provider_model, provider_id FROM provider_stats "
-                            "WHERE umo=? AND status='completed' ORDER BY id DESC LIMIT 1",
-                            (umo,),
-                        ).fetchone()
+                        row = None
+                        for table in ("chat_request_stats", "provider_stats"):
+                            try:
+                                row = conn.execute(
+                                    f"SELECT provider_model, provider_id FROM {table} "
+                                    "WHERE umo=? AND status='completed' ORDER BY id DESC LIMIT 1",
+                                    (umo,),
+                                ).fetchone()
+                            except sqlite3.OperationalError:
+                                row = None
+                            if row:
+                                break
                     finally:
                         conn.close()
                     if row:
